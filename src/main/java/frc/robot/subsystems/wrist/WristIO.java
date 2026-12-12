@@ -25,8 +25,11 @@ public interface WristIO {
   /** Sets the voltage of the wrist motor */
   public default void setVoltage(double voltage) {}
 
-  /** Move wrist to set position */
-  public default void wristToPosition(double goal) {}
+  /** Sets the goal position of the wrist */
+  public default void setWristGoal(double goal) {}
+
+  /** Move wrist to goal position */
+  public default void wristToPosition() {}
 
   /** Stop the wrist */
   public default void stopWrist() {}

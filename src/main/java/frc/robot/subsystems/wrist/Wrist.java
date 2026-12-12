@@ -7,11 +7,17 @@ package frc.robot.subsystems.wrist;
 import static edu.wpi.first.units.Units.Second;
 import static edu.wpi.first.units.Units.Seconds;
 import static edu.wpi.first.units.Units.Volts;
+import static frc.robot.subsystems.wrist.WristConstants.wristExtendedPosition;
+import static frc.robot.subsystems.wrist.WristConstants.wristMiddlePosition;
+import static frc.robot.subsystems.wrist.WristConstants.wristStartingPosition;
 
 import edu.wpi.first.wpilibj.Alert;
 import edu.wpi.first.wpilibj.Alert.AlertType;
+import edu.wpi.first.wpilibj2.command.Command;
+import edu.wpi.first.wpilibj2.command.Commands;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import edu.wpi.first.wpilibj2.command.sysid.SysIdRoutine;
+import edu.wpi.first.wpilibj2.command.sysid.SysIdRoutine.Direction;
 import org.littletonrobotics.junction.Logger;
 
 /** Add your docs here. */
@@ -30,11 +36,18 @@ public class Wrist extends SubsystemBase {
     wristSysId =
         new SysIdRoutine(
             new SysIdRoutine.Config(
-                Volts.of(1).per(Second),
-                Volts.of(6),
+                Volts.of(1.0).per(Second),
+                Volts.of(1.0),
                 Seconds.of(30),
-                (state) -> Logger.recordOutput("Wrist", state.toString())),
-            new SysIdRoutine.Mechanism((volts) -> io.setVoltage(volts.in(Volts)), null, this));
+                (state) -> Logger.recordOutput("Wrist/SysIdState", state.toString())),
+            new SysIdRoutine.Mechanism(
+                (volts) -> io.setVoltage(volts.in(Volts)),
+                (log) -> {
+                  Logger.recordOutput("Wrist/SysIdVoltage", inputs.wristAppliedVoltage);
+                  Logger.recordOutput("Wrist/SysIdVelocity", inputs.wristVelocity);
+                  Logger.recordOutput("Wrist/SysIdPosition", inputs.wristPosition);
+                },
+                this));
 
     wristDisconnectedAlert = new Alert("Wrist motor is disconnected.", AlertType.kError);
   }
@@ -64,5 +77,41 @@ public class Wrist extends SubsystemBase {
 
   public double getWristSupplyCurrentAmps() {
     return inputs.wristSupplyCurrentAmps;
+  }
+
+  public Command bringWristIn() {
+    return this.runOnce(() -> io.setWristGoal(wristStartingPosition));
+  }
+
+  public Command bringWristMiddle() {
+    return this.runOnce(() -> io.setWristGoal(wristMiddlePosition));
+  }
+
+  public Command bringWristOut() {
+    return this.runOnce(() -> io.setWristGoal(wristExtendedPosition));
+  }
+
+  public Command moveWristToPosition() {
+    return this.run(() -> io.wristToPosition());
+  }
+
+  public Command runWristSysId() {
+    return Commands.sequence(
+        wristSysId
+            .quasistatic(Direction.kReverse)
+            .until(() -> inputs.wristPosition < wristStartingPosition + 0.1)
+            .withTimeout(10.0),
+        wristSysId
+            .quasistatic(Direction.kForward)
+            .until(() -> inputs.wristPosition > wristExtendedPosition - 0.1)
+            .withTimeout(10.0),
+        wristSysId
+            .dynamic(Direction.kReverse)
+            .until(() -> inputs.wristPosition < wristStartingPosition + 0.1)
+            .withTimeout(10.0),
+        wristSysId
+            .dynamic(Direction.kForward)
+            .until(() -> inputs.wristPosition > wristExtendedPosition - 0.1)
+            .withTimeout(10.0));
   }
 }

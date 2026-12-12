@@ -6,6 +6,7 @@ package frc.robot.subsystems.roller;
 
 import edu.wpi.first.wpilibj.Alert;
 import edu.wpi.first.wpilibj.Alert.AlertType;
+import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import org.littletonrobotics.junction.Logger;
 
@@ -28,5 +29,13 @@ public class Roller extends SubsystemBase {
     Logger.processInputs("Roller", inputs);
 
     rollerDisconnectedAlert.set(!inputs.rollerConnected);
+  }
+
+  public Command intake() {
+    return this.runEnd(() -> io.spinRoller(-1.0), () -> io.spinRoller(0.0));
+  }
+
+  public Command outtake() {
+    return this.runEnd(() -> io.spinRoller(1.0), () -> io.spinRoller(0.0));
   }
 }

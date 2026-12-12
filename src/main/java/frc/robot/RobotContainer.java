@@ -23,6 +23,8 @@ import frc.robot.subsystems.drive.GyroIONavX;
 import frc.robot.subsystems.drive.ModuleIO;
 import frc.robot.subsystems.drive.ModuleIOSim;
 import frc.robot.subsystems.drive.ModuleIOSpark;
+import frc.robot.subsystems.roller.*;
+import frc.robot.subsystems.wrist.*;
 import org.littletonrobotics.junction.networktables.LoggedDashboardChooser;
 
 /**
@@ -34,9 +36,12 @@ import org.littletonrobotics.junction.networktables.LoggedDashboardChooser;
 public class RobotContainer {
   // Subsystems
   private final Drive drive;
+  private final Roller roller;
+  private final Wrist wrist;
 
   // Controller
-  private final CommandXboxController controller = new CommandXboxController(0);
+  private final CommandXboxController driver = new CommandXboxController(0);
+  private final CommandXboxController operator = new CommandXboxController(1);
 
   // Dashboard inputs
   private final LoggedDashboardChooser<Command> autoChooser;
@@ -53,6 +58,11 @@ public class RobotContainer {
                 new ModuleIOSpark(1),
                 new ModuleIOSpark(2),
                 new ModuleIOSpark(3));
+
+        roller = new Roller(new RollerIOTalonFX());
+
+        wrist = new Wrist(new WristIOSpark());
+
         break;
 
       case SIM:
@@ -64,6 +74,11 @@ public class RobotContainer {
                 new ModuleIOSim(),
                 new ModuleIOSim(),
                 new ModuleIOSim());
+
+        roller = new Roller(new RollerIOSim());
+
+        wrist = new Wrist(new WristIOSim());
+
         break;
 
       default:
@@ -75,6 +90,11 @@ public class RobotContainer {
                 new ModuleIO() {},
                 new ModuleIO() {},
                 new ModuleIO() {});
+
+        roller = new Roller(new RollerIO() {});
+
+        wrist = new Wrist(new WristIO() {});
+
         break;
     }
 
@@ -96,6 +116,7 @@ public class RobotContainer {
         "Drive SysId (Dynamic Forward)", drive.sysIdDynamic(SysIdRoutine.Direction.kForward));
     autoChooser.addOption(
         "Drive SysId (Dynamic Reverse)", drive.sysIdDynamic(SysIdRoutine.Direction.kReverse));
+    autoChooser.addOption("Wrist SysId", wrist.runWristSysId());
 
     // Configure the button bindings
     configureButtonBindings();
@@ -111,26 +132,20 @@ public class RobotContainer {
     // Default command, normal field-relative drive
     drive.setDefaultCommand(
         DriveCommands.joystickDrive(
-            drive,
-            () -> -controller.getLeftY(),
-            () -> -controller.getLeftX(),
-            () -> -controller.getRightX()));
+            drive, () -> -driver.getLeftY(), () -> -driver.getLeftX(), () -> -driver.getRightX()));
 
     // Lock to 0° when A button is held
-    controller
+    driver
         .a()
         .whileTrue(
             DriveCommands.joystickDriveAtAngle(
-                drive,
-                () -> -controller.getLeftY(),
-                () -> -controller.getLeftX(),
-                () -> Rotation2d.kZero));
+                drive, () -> -driver.getLeftY(), () -> -driver.getLeftX(), () -> Rotation2d.kZero));
 
     // Switch to X pattern when X button is pressed
-    controller.x().onTrue(Commands.runOnce(drive::stopWithX, drive));
+    driver.x().onTrue(Commands.runOnce(drive::stopWithX, drive));
 
     // Reset gyro to 0° when B button is pressed
-    controller
+    driver
         .b()
         .onTrue(
             Commands.runOnce(
@@ -139,6 +154,21 @@ public class RobotContainer {
                             new Pose2d(drive.getPose().getTranslation(), Rotation2d.kZero)),
                     drive)
                 .ignoringDisable(true));
+
+    // Intake when A button is pressed
+    operator.a().whileTrue(roller.intake());
+
+    // Outtake when B button is pressed
+    operator.b().whileTrue(roller.outtake());
+
+    // Brings the wrist to the starting position when down on d-pad is pressed
+    operator.povDown().onTrue(wrist.bringWristIn());
+
+    // Brings the wrist to the middle position when left on d-pad is pressed
+    operator.povLeft().onTrue(wrist.bringWristMiddle());
+
+    // Brings the wrist to the intake position when up on d-pad is pressed
+    operator.povUp().onTrue(wrist.bringWristOut());
   }
 
   /**

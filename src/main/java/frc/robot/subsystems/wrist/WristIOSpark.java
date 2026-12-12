@@ -19,6 +19,7 @@ import edu.wpi.first.math.controller.ArmFeedforward;
 import edu.wpi.first.math.controller.ProfiledPIDController;
 import edu.wpi.first.math.filter.Debouncer;
 import edu.wpi.first.math.filter.Debouncer.DebounceType;
+import edu.wpi.first.wpilibj.DriverStation;
 
 /** Add your docs here. */
 public class WristIOSpark implements WristIO {
@@ -35,6 +36,8 @@ public class WristIOSpark implements WristIO {
   public WristIOSpark() {
     wristMotor = new SparkFlex(wristMotorID, MotorType.kBrushless);
     wristEncoder = wristMotor.getEncoder();
+
+    goal = 0.0;
 
     wristController =
         new ProfiledPIDController(
@@ -66,6 +69,12 @@ public class WristIOSpark implements WristIO {
 
   @Override
   public void updateInputs(WristIOInputs inputs) {
+    if (DriverStation.isDisabled()) {
+      stopWrist();
+    } else {
+      wristToPosition();
+    }
+
     sparkStickyFault = false;
 
     ifOk(wristMotor, () -> wristEncoder.getPosition(), (value) -> inputs.wristPosition = value);
@@ -88,9 +97,12 @@ public class WristIOSpark implements WristIO {
   }
 
   @Override
-  public void wristToPosition(double goal) {
+  public void setWristGoal(double goal) {
     this.goal = MathUtil.clamp(goal, wristStartingPosition, wristExtendedPosition);
+  }
 
+  @Override
+  public void wristToPosition() {
     double pidOutput = wristController.calculate(wristEncoder.getPosition(), goal);
     double feedforward =
         wristFeedforward.calculate(wristEncoder.getPosition(), wristEncoder.getVelocity());

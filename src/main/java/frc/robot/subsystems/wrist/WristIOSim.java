@@ -12,30 +12,38 @@ import edu.wpi.first.math.MathUtil;
 import edu.wpi.first.math.controller.ArmFeedforward;
 import edu.wpi.first.math.controller.ProfiledPIDController;
 import edu.wpi.first.math.system.plant.DCMotor;
-import edu.wpi.first.math.system.plant.LinearSystemId;
+import edu.wpi.first.math.util.Units;
 import edu.wpi.first.wpilibj.DriverStation;
-import edu.wpi.first.wpilibj.simulation.DCMotorSim;
+import edu.wpi.first.wpilibj.simulation.SingleJointedArmSim;
 import org.littletonrobotics.junction.LoggedRobot;
 
 /** Add your docs here. */
 public class WristIOSim implements WristIO {
   private final DCMotor wristDCMotor;
-  private final DCMotorSim wristMotorSim;
+  private final SingleJointedArmSim wristMotorSim;
 
   private final ProfiledPIDController wristPID;
   private final ArmFeedforward wristFF;
 
   private double goal;
+  private double appliedVoltage;
 
-  public WristIOSim(DCMotor motor, double moi, double gearRatio) {
+  public WristIOSim() {
     wristDCMotor = new DCMotor(12.0, 3.6, 211, 3.6, RPM.of(6784).in(RadiansPerSecond), 1);
 
     wristMotorSim =
-        new DCMotorSim(
-            LinearSystemId.createDCMotorSystem(wristDCMotor, wristMotorMOI, wristGearRatio),
-            wristDCMotor);
+        new SingleJointedArmSim(
+            wristDCMotor,
+            wristGearRatio,
+            wristMotorMOI,
+            Units.inchesToMeters(12.0),
+            0.0,
+            wristExtendedPosition,
+            true,
+            wristExtendedPosition);
 
     goal = 0.0;
+    appliedVoltage = 0.0;
 
     wristPID =
         new ProfiledPIDController(
@@ -57,46 +65,51 @@ public class WristIOSim implements WristIO {
     if (DriverStation.isDisabled()) {
       stopWrist();
     } else {
-      wristToPosition(wristMotorSim.getInputVoltage());
+      wristToPosition();
     }
 
     inputs.wristConnected = true;
     wristMotorSim.update(LoggedRobot.defaultPeriodSecs);
 
-    inputs.wristVelocity = wristMotorSim.getAngularVelocityRadPerSec();
-    inputs.wristPosition = wristMotorSim.getAngularPositionRad();
+    inputs.wristVelocity = wristMotorSim.getVelocityRadPerSec();
+    inputs.wristPosition = wristMotorSim.getAngleRads();
     inputs.wristGoal = this.goal;
 
-    inputs.wristAppliedVoltage = wristMotorSim.getInputVoltage();
+    inputs.wristAppliedVoltage = appliedVoltage + (Math.random() * 1e-9);
     inputs.wristSupplyCurrentAmps = wristMotorSim.getCurrentDrawAmps();
   }
 
   @Override
   public void setVoltage(double voltage) {
     wristMotorSim.setInputVoltage(voltage);
+    appliedVoltage = voltage;
   }
 
   @Override
-  public void wristToPosition(double goal) {
+  public void setWristGoal(double goal) {
     this.goal = MathUtil.clamp(goal, wristStartingPosition, wristExtendedPosition);
+  }
 
-    double pidOutput = wristPID.calculate(wristMotorSim.getAngularPositionRad(), goal);
+  @Override
+  public void wristToPosition() {
+    double pidOutput = wristPID.calculate(wristMotorSim.getAngleRads(), goal);
     double feedforward =
-        wristFF.calculate(
-            wristMotorSim.getAngularPositionRad(), wristMotorSim.getAngularVelocityRadPerSec());
+        wristFF.calculate(wristMotorSim.getAngleRads(), wristMotorSim.getVelocityRadPerSec());
     double volts = pidOutput + feedforward;
     double safeVolts = MathUtil.clamp(volts, -12, 12);
 
     wristMotorSim.setInputVoltage(safeVolts);
+    appliedVoltage = safeVolts;
   }
 
   @Override
   public void stopWrist() {
     wristMotorSim.setInputVoltage(0.0);
+    appliedVoltage = 0.0;
   }
 
   @Override
   public void resetWristEncoder() {
-    wristMotorSim.setAngle(0.0);
+    wristMotorSim.setState(0.0, 0.0);
   }
 }

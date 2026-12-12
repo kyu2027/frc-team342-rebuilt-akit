@@ -15,14 +15,14 @@ public class WristConstants {
   public static final double wristPositionConversionFactor =
       (2 * Math.PI) / wristGearRatio; // Rotations -> Radians
 
-  public static final double wristAllowedError = 0.025; // Radians
+  public static final double wristAllowedError = 0.03; // Radians
 
   public static final double wristExtendedPosition = 5.7065; // Radians
   public static final double wristStartingPosition = 0.01; // Radians
   public static final double wristMiddlePosition = 2.182; // Radians
 
-  public static final double[] wristProfiledPIDValues = {0.25, 0.0, 0.2}; // PID
-  public static final double[] wristFeedforwardValues = {0.0, 0.0, 0.0, 0.0}; // SGVA
+  public static final double[] wristProfiledPIDValues = {1.2, 0.0, 0.7}; // PID
+  public static final double[] wristFeedforwardValues = {0.0014414, 0.0, 0.41494, 0.0}; // SGVA
 
   public static final Constraints wristProfiledPIDConstraints =
       new Constraints(Math.PI * 2, Math.PI * 4);
